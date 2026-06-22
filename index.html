@@ -1,0 +1,625 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+<title>PianoTuner Pro – Inharmonicity Edition</title>
+<style>
+  :root {
+    --bg: #0d0d0f;
+    --panel: #17181c;
+    --border: #2a2b30;
+    --accent: #4f8ef7;
+    --accent2: #a259f7;
+    --green: #2ecc71;
+    --red: #e74c3c;
+    --yellow: #f0c040;
+    --text: #e8e8ec;
+    --sub: #8888aa;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: 'Segoe UI', system-ui, sans-serif; min-height: 100vh; }
+
+  header {
+    background: var(--panel);
+    border-bottom: 1px solid var(--border);
+    padding: 12px 20px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  header h1 { font-size: 1.1rem; font-weight: 700; letter-spacing: .04em; color: var(--accent); }
+  header span { font-size: .75rem; color: var(--sub); }
+
+  .tabs {
+    display: flex; border-bottom: 1px solid var(--border);
+    background: var(--panel);
+  }
+  .tab {
+    flex: 1; padding: 10px 6px; text-align: center;
+    font-size: .8rem; cursor: pointer; color: var(--sub);
+    border-bottom: 2px solid transparent; transition: .2s;
+  }
+  .tab.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+  .page { display: none; padding: 16px; }
+  .page.active { display: block; }
+
+  /* ── TUNER ── */
+  .note-display { text-align: center; margin: 10px 0 6px; }
+  .note-name {
+    font-size: 4rem; font-weight: 900;
+    background: linear-gradient(135deg, var(--accent), var(--accent2));
+    -webkit-background-clip: text; -webkit-text-fill-color: transparent;
+    line-height: 1;
+  }
+  .note-freq { font-size: .95rem; color: var(--sub); margin-top: 4px; }
+  .note-octave { font-size: 1.2rem; vertical-align: super; color: var(--accent2); }
+
+  .cents-bar-wrap {
+    position: relative; height: 44px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 8px;
+    margin: 10px 0; overflow: hidden;
+  }
+  .cents-center {
+    position: absolute; left: 50%; top: 0; bottom: 0; width: 2px;
+    background: #ffffff22; transform: translateX(-50%);
+  }
+  .cents-needle {
+    position: absolute; top: 6px; bottom: 6px; width: 3px;
+    border-radius: 2px; background: var(--green);
+    transform: translateX(-50%);
+    transition: left .08s, background .15s;
+    box-shadow: 0 0 8px currentColor;
+  }
+  .cents-label {
+    position: absolute; top: 5px; font-size: .7rem; color: var(--sub);
+  }
+  .cents-value {
+    text-align: center; font-size: 1.5rem; font-weight: 700;
+    margin: 4px 0; letter-spacing: .02em;
+  }
+
+  .status-ring {
+    width: 110px; height: 110px; margin: 8px auto; position: relative;
+  }
+  .status-ring svg { width: 100%; height: 100%; }
+  .status-ring .ring-text {
+    position: absolute; inset: 0; display: flex;
+    flex-direction: column; align-items: center; justify-content: center;
+    font-size: .75rem; color: var(--sub);
+  }
+  .status-ring .ring-text b { font-size: 1.2rem; color: var(--text); }
+
+  .btn-row { display: flex; gap: 10px; margin: 12px 0; }
+  .btn {
+    flex: 1; padding: 11px; border-radius: 8px; border: none;
+    font-size: .88rem; font-weight: 600; cursor: pointer; transition: .15s;
+    background: var(--panel); color: var(--text); border: 1px solid var(--border);
+  }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn.danger  { background: var(--red);    color: #fff; border-color: var(--red); }
+  .btn:active  { opacity: .75; transform: scale(.97); }
+
+  .kbd-strip {
+    overflow-x: auto; -webkit-overflow-scrolling: touch; padding: 6px 0; margin-bottom: 4px;
+  }
+  .kbd-inner { display: flex; gap: 3px; width: max-content; padding: 0 10px; }
+  .kbd-key {
+    width: 28px; min-height: 60px; border-radius: 5px;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+    padding-bottom: 4px; font-size: .55rem; font-weight: 600;
+    cursor: pointer; border: 1px solid var(--border); background: var(--panel);
+    color: var(--sub); transition: .12s;
+  }
+  .kbd-key.white { background: #2a2b32; }
+  .kbd-key.black { background: #111114; width: 20px; min-height: 44px; }
+  .kbd-key.active { background: var(--accent); color: #fff; }
+  .kbd-key .dot { width: 6px; height: 6px; border-radius: 50%; margin-bottom: 3px; }
+  .kbd-key .dot.ok { background: var(--green); }
+  .kbd-key .dot.off { background: var(--red); }
+
+  /* ── INHARMONICITY ── */
+  .section-title {
+    font-size: .8rem; text-transform: uppercase; letter-spacing: .1em;
+    color: var(--sub); margin: 14px 0 8px;
+  }
+  .inh-grid {
+    display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; margin-bottom: 12px;
+  }
+  .inh-cell {
+    background: var(--panel); border: 1px solid var(--border); border-radius: 6px;
+    padding: 6px 4px; text-align: center;
+  }
+  .inh-cell label { font-size: .65rem; color: var(--sub); display: block; margin-bottom: 3px; }
+  .inh-cell input {
+    width: 100%; background: transparent; border: none;
+    border-bottom: 1px solid var(--border);
+    color: var(--text); font-size: .8rem; text-align: center; outline: none; padding: 2px;
+  }
+  .inh-cell input:focus { border-bottom-color: var(--accent); }
+  .inh-curve {
+    width: 100%; height: 120px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 8px; display: block; margin-bottom: 10px;
+  }
+
+  .info-box {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 12px; font-size: .8rem;
+    line-height: 1.6; color: var(--sub); margin-bottom: 10px;
+  }
+  .info-box b { color: var(--text); }
+
+  /* ── SETTINGS ── */
+  .setting-row {
+    background: var(--panel); border: 1px solid var(--border);
+    border-radius: 8px; padding: 13px 14px; margin-bottom: 8px;
+    display: flex; align-items: center; justify-content: space-between;
+  }
+  select, input[type=range] {
+    background: var(--bg); border: 1px solid var(--border);
+    color: var(--text); border-radius: 5px; padding: 4px 8px; font-size: .82rem;
+  }
+  input[type=range] { width: 100px; }
+  .toggle {
+    width: 42px; height: 24px; background: var(--border); border-radius: 12px;
+    position: relative; cursor: pointer; border: none; transition: .25s;
+  }
+  .toggle.on { background: var(--accent); }
+  .toggle::after {
+    content: ''; position: absolute; top: 3px; left: 3px;
+    width: 18px; height: 18px; background: #fff; border-radius: 50%; transition: .25s;
+  }
+  .toggle.on::after { left: 21px; }
+
+  .spectrum-wrap {
+    width: 100%; height: 100px; background: var(--panel);
+    border: 1px solid var(--border); border-radius: 8px; overflow: hidden; margin-bottom: 8px;
+  }
+  canvas.spectrum { width: 100%; height: 100%; display: block; }
+  .auto-advance { text-align: center; font-size: .75rem; color: var(--sub); margin-bottom: 6px; }
+
+  @media (min-width: 640px) {
+    .page { max-width: 540px; margin: 0 auto; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>🎹 PianoTuner Pro</h1>
+  <span>A4 = <span id="hdr-a4">440.0</span> Hz</span>
+</header>
+
+<div class="tabs">
+  <div class="tab active" onclick="switchTab('tuner')">튜닝</div>
+  <div class="tab" onclick="switchTab('inharmonicity')">인하모니시티</div>
+  <div class="tab" onclick="switchTab('settings')">설정</div>
+</div>
+
+<!-- ══════════ TUNER PAGE ══════════ -->
+<div id="page-tuner" class="page active">
+  <div class="note-display">
+    <div class="note-name">
+      <span id="t-note">A</span><span class="note-octave" id="t-oct">4</span>
+    </div>
+    <div class="note-freq" id="t-freq">440.00 Hz | 목표: 440.00 Hz</div>
+  </div>
+
+  <div class="cents-bar-wrap">
+    <div class="cents-center"></div>
+    <div class="cents-needle" id="cents-needle" style="left:50%"></div>
+    <span class="cents-label" style="left:4px">−50</span>
+    <span class="cents-label" style="right:4px">+50</span>
+  </div>
+  <div class="cents-value" id="cents-val">0.0 ¢</div>
+
+  <div class="spectrum-wrap">
+    <canvas class="spectrum" id="spectrum-canvas"></canvas>
+  </div>
+
+  <div class="auto-advance" id="auto-adv">● 자동 음 인식 대기 중…</div>
+
+  <div class="btn-row">
+    <button class="btn primary" id="btn-start" onclick="toggleListen()">🎙 튜닝 시작</button>
+    <button class="btn" onclick="prevNote()">◀ 이전</button>
+    <button class="btn" onclick="nextNote()">다음 ▶</button>
+  </div>
+
+  <div class="status-ring">
+    <svg viewBox="0 0 100 100">
+      <circle cx="50" cy="50" r="44" fill="none" stroke="#2a2b30" stroke-width="8"/>
+      <circle cx="50" cy="50" r="44" fill="none" stroke="var(--green)" stroke-width="8"
+        stroke-dasharray="276.46" stroke-dashoffset="276.46"
+        id="progress-ring" stroke-linecap="round" transform="rotate(-90 50 50)"/>
+    </svg>
+    <div class="ring-text">
+      <span id="ring-label">완료</span>
+      <b id="ring-val">0/88</b>
+    </div>
+  </div>
+
+  <p class="section-title">건반 선택</p>
+  <div class="kbd-strip">
+    <div class="kbd-inner" id="kbd-inner"></div>
+  </div>
+</div>
+
+<!-- ══════════ INHARMONICITY PAGE ══════════ -->
+<div id="page-inharmonicity" class="page">
+  <div class="info-box">
+    <b>인하모니시티(Inharmonicity) 보정</b><br>
+    A0~A7 옥타브별로 샘플 측정값(β, ×10⁻⁴)을 입력하면,
+    전체 88건반에 대해 보간 보정 곡선이 자동 계산됩니다.
+    이 값은 튜닝 목표 주파수에 즉시 반영됩니다.
+  </div>
+
+  <p class="section-title">A0~A7 인하모니시티 β 값 입력 (×10⁻⁴)</p>
+  <div class="inh-grid" id="inh-grid"></div>
+
+  <div class="btn-row">
+    <button class="btn primary" onclick="calcInhCurve()">📈 보정 곡선 계산</button>
+    <button class="btn" onclick="loadDefaultInh()">기본값 로드</button>
+    <button class="btn danger" onclick="clearInh()">초기화</button>
+  </div>
+
+  <canvas class="inh-curve" id="inh-canvas"></canvas>
+
+  <p class="section-title">보정 미리보기 (인하모니시티 적용 주파수)</p>
+  <div id="inh-preview" style="font-size:.75rem;color:var(--sub);line-height:1.9;"></div>
+</div>
+
+<!-- ══════════ SETTINGS PAGE ══════════ -->
+<div id="page-settings" class="page">
+  <p class="section-title">기준음 설정</p>
+  <div class="setting-row">
+    <div>
+      <div>A4 기준 주파수</div>
+      <div style="font-size:.72rem;color:var(--sub)">기본값 440 Hz</div>
+    </div>
+    <div style="display:flex;align-items:center;gap:8px">
+      <input type="range" id="a4-slider" min="420" max="460" value="440" step="0.1"
+        oninput="updateA4(this.value)">
+      <span id="a4-disp" style="font-size:.85rem;min-width:52px">440.0 Hz</span>
+    </div>
+  </div>
+
+  <p class="section-title">튜닝 시스템</p>
+  <div class="setting-row">
+    <div>
+      <div>음정 체계</div>
+      <div style="font-size:.72rem;color:var(--sub)">Equal / Stopper / Just 등</div>
+    </div>
+    <select id="temperament" onchange="updateTemperament()">
+      <option value="equal">Equal Temperament</option>
+      <option value="stopper">Stopper (Pure 12th)</option>
+      <option value="just">Just Intonation</option>
+    </select>
+  </div>
+
+  <p class="section-title">인식 모드</p>
+  <div class="setting-row">
+    <div>
+      <div>자동 음 인식</div>
+      <div style="font-size:.72rem;color:var(--sub)">조용한 환경 권장</div>
+    </div>
+    <button class="toggle on" id="auto-toggle" onclick="toggleAutoDetect(this)"></button>
+  </div>
+  <div class="setting-row">
+    <div>
+      <div>인하모니시티 보정</div>
+      <div style="font-size:.72rem;color:var(--sub)">측정 데이터 적용</div>
+    </div>
+    <button class="toggle on" id="inh-toggle" onclick="toggleInh(this)"></button>
+  </div>
+  <div class="setting-row">
+    <div>
+      <div>인식 감도</div>
+      <div style="font-size:.72rem;color:var(--sub)">낮을수록 조용한 소리 감지</div>
+    </div>
+    <input type="range" id="sens-slider" min="1" max="10" value="4" step="1">
+  </div>
+
+  <p class="section-title">정보</p>
+  <div class="info-box">
+    <b>PianoTuner Pro</b> v3.0<br>
+    TUNIC OnlyPure 개념 기반 웹 구현<br>
+    A0–A7 인하모니시티 샘플 측정 보정 탑재<br>
+    Web Audio API (실시간 HPS 피치 검출)<br>
+    <span style="color:var(--accent)">© 2026 Custom Build</span>
+  </div>
+</div>
+
+<script>
+const NOTE_NAMES = ['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+let A4_HZ = 440.0;
+let autoDetect = true;
+let inhEnabled = true;
+let currentNoteIdx = 48;
+let listening = false;
+let audioCtx = null, analyser = null, source = null, animId = null;
+let tuned = new Array(88).fill(false);
+
+const STOPPER_OFFSETS = [0,-2.0,-4.0,-6.0,-8.0,-10.0,-8.0,-6.0,-4.0,-2.0,0,2.0];
+const JUST_OFFSETS = [0,-29.3,-3.9,15.6,-13.7,-2,11.7,-15.6,13.7,-15.6,-31.2,17.6];
+
+let inhBeta = [12, 8, 5, 2.5, 1.2, 0.6, 0.4, 0.5];
+let inhCurve = new Array(88).fill(0);
+
+function keyToMidi(k) { return k + 21; }
+function keyToNoteName(k) {
+  const midi = keyToMidi(k);
+  return { name: NOTE_NAMES[midi % 12], oct: Math.floor(midi / 12) - 1 };
+}
+function equalFreq(k) {
+  return A4_HZ * Math.pow(2, (keyToMidi(k) - 69) / 12);
+}
+function temperamentOffset(k) {
+  const t = document.getElementById('temperament').value;
+  const deg = keyToMidi(k) % 12;
+  if (t === 'stopper') return STOPPER_OFFSETS[deg];
+  if (t === 'just')    return JUST_OFFSETS[deg];
+  return 0;
+}
+function getInhCorrection(k) { return inhEnabled ? inhCurve[k] : 0; }
+function targetFreq(k) {
+  return equalFreq(k) * Math.pow(2, (temperamentOffset(k) + getInhCorrection(k)) / 1200);
+}
+
+// ── Inharmonicity ──
+const A_KEYS = [0,12,24,36,48,60,72,84];
+
+function calcInhCurve() {
+  document.querySelectorAll('#inh-grid input').forEach((inp, i) => {
+    inhBeta[i] = parseFloat(inp.value) || 0;
+  });
+  const A4_IDX = 48;
+  for (let k = 0; k < 88; k++) {
+    let lo = 0, hi = 7;
+    for (let i = 0; i < A_KEYS.length - 1; i++) {
+      if (k >= A_KEYS[i] && k <= A_KEYS[i+1]) { lo = i; hi = i+1; break; }
+    }
+    if (k > A_KEYS[7]) { lo = 6; hi = 7; }
+    const t = A_KEYS[lo] === A_KEYS[hi] ? 0 : (k - A_KEYS[lo]) / (A_KEYS[hi] - A_KEYS[lo]);
+    const betaK = (inhBeta[lo] * (1 - t) + inhBeta[hi] * t) * 1e-4;
+    inhCurve[k] = (betaK * 1e4) * ((k - A4_IDX) / 12.0) * 0.85;
+  }
+  drawInhCanvas();
+  updateInhPreview();
+  buildKeyboard();
+}
+
+function drawInhCanvas() {
+  const canvas = document.getElementById('inh-canvas');
+  const dpr = window.devicePixelRatio || 1;
+  const W = canvas.width = canvas.offsetWidth * dpr;
+  const H = canvas.height = canvas.offsetHeight * dpr;
+  const ctx = canvas.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  const pad = 20 * dpr;
+  const maxC = Math.max(...inhCurve.map(Math.abs), 10);
+
+  ctx.strokeStyle = '#2a2b30'; ctx.lineWidth = 1;
+  for (let c = -maxC; c <= maxC; c += 5) {
+    const y = H/2 - (c/maxC)*(H/2-pad);
+    ctx.beginPath(); ctx.moveTo(0,y); ctx.lineTo(W,y); ctx.stroke();
+  }
+  ctx.strokeStyle = '#4f8ef766'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0,H/2); ctx.lineTo(W,H/2); ctx.stroke();
+
+  ctx.strokeStyle = '#a259f7'; ctx.lineWidth = 2.5;
+  ctx.beginPath();
+  inhCurve.forEach((c,k) => {
+    const x = pad + (k/87)*(W-2*pad);
+    const y = H/2 - (c/maxC)*(H/2-pad);
+    k===0 ? ctx.moveTo(x,y) : ctx.lineTo(x,y);
+  });
+  ctx.stroke();
+
+  ctx.fillStyle = '#4f8ef7';
+  A_KEYS.forEach(k => {
+    const x = pad+(k/87)*(W-2*pad);
+    const y = H/2-(inhCurve[k]/maxC)*(H/2-pad);
+    ctx.beginPath(); ctx.arc(x,y,4,0,Math.PI*2); ctx.fill();
+  });
+
+  ctx.fillStyle='#8888aa'; ctx.font=`${10*dpr}px sans-serif`; ctx.textAlign='center';
+  ['A0','A1','A2','A3','A4','A5','A6','A7'].forEach((lbl,i)=>{
+    const x = pad+(A_KEYS[i]/87)*(W-2*pad);
+    ctx.fillText(lbl, x, H-4);
+  });
+}
+
+function updateInhPreview() {
+  const labels = ['A0','A1','A2','A3','A4','A5','A6','A7'];
+  document.getElementById('inh-preview').innerHTML = A_KEYS.map((k,i) => {
+    const f = targetFreq(k).toFixed(3);
+    const eq = equalFreq(k).toFixed(3);
+    const c = inhCurve[k].toFixed(2);
+    return `<span style="color:var(--text)">${labels[i]}</span>: ${f} Hz `+
+           `(동일율 ${eq} Hz, 보정 <span style="color:var(--accent2)">`+
+           `${c>0?'+':''}${c} ¢</span>)&nbsp;&nbsp;`;
+  }).join('');
+}
+
+function loadDefaultInh() {
+  inhBeta = [12,8,5,2.5,1.2,0.6,0.4,0.5];
+  buildInhGrid(); calcInhCurve();
+}
+function clearInh() {
+  inhBeta = [0,0,0,0,0,0,0,0];
+  buildInhGrid(); inhCurve.fill(0);
+  drawInhCanvas(); updateInhPreview(); buildKeyboard();
+}
+function buildInhGrid() {
+  document.getElementById('inh-grid').innerHTML =
+    ['A0','A1','A2','A3','A4','A5','A6','A7'].map((lbl,i) =>
+      `<div class="inh-cell"><label>${lbl}</label>
+       <input type="number" value="${inhBeta[i]||0}" step="0.1" min="0" max="50" id="inh-${i}">
+       </div>`
+    ).join('');
+}
+
+// ── Keyboard ──
+function buildKeyboard() {
+  document.getElementById('kbd-inner').innerHTML =
+    Array.from({length:88},(_,k)=>{
+      const {name,oct} = keyToNoteName(k);
+      const blk = name.includes('#');
+      return `<div class="kbd-key ${blk?'black':'white'}${k===currentNoteIdx?' active':''}"
+                   data-k="${k}" onclick="selectNote(${k})">
+                <div class="dot${tuned[k]?' ok':''}"></div>
+                <span style="font-size:.45rem">${name}${oct}</span>
+              </div>`;
+    }).join('');
+  document.querySelector(`.kbd-key[data-k="${currentNoteIdx}"]`)
+    ?.scrollIntoView({behavior:'smooth',block:'nearest',inline:'center'});
+}
+
+function selectNote(k) { currentNoteIdx=k; buildKeyboard(); updateNoteDisplay(null,null); }
+function prevNote() { if(currentNoteIdx>0) selectNote(currentNoteIdx-1); }
+function nextNote() { if(currentNoteIdx<87) selectNote(currentNoteIdx+1); }
+
+// ── Display ──
+function updateNoteDisplay(detectedFreq, centsOff) {
+  const {name,oct} = keyToNoteName(currentNoteIdx);
+  const tgt = targetFreq(currentNoteIdx);
+  document.getElementById('t-note').textContent = name;
+  document.getElementById('t-oct').textContent = oct;
+  if (detectedFreq !== null) {
+    document.getElementById('t-freq').textContent =
+      `${detectedFreq.toFixed(2)} Hz | 목표: ${tgt.toFixed(2)} Hz`;
+    const c = centsOff;
+    document.getElementById('cents-val').textContent = `${c>=0?'+':''}${c.toFixed(1)} ¢`;
+    const pct = 50+(Math.max(-50,Math.min(50,c))/50)*48;
+    const needle = document.getElementById('cents-needle');
+    needle.style.left = pct+'%';
+    needle.style.background = Math.abs(c)<1.5?'var(--green)':Math.abs(c)<5?'var(--yellow)':'var(--red)';
+    if (Math.abs(c)<1.5) {
+      tuned[currentNoteIdx]=true;
+      document.getElementById('auto-adv').textContent='✅ 튜닝 완료! 자동으로 다음 음으로 이동…';
+      if(autoDetect) setTimeout(()=>nextNote(),1200);
+    } else {
+      document.getElementById('auto-adv').textContent=
+        `${c>0?'▼ 피치 낮추기':'▲ 피치 올리기'} (${Math.abs(c).toFixed(1)} ¢)`;
+    }
+    updateProgressRing();
+  } else {
+    document.getElementById('t-freq').textContent = `목표: ${tgt.toFixed(2)} Hz`;
+    document.getElementById('cents-val').textContent = '— ¢';
+    document.getElementById('cents-needle').style.left='50%';
+  }
+}
+function updateProgressRing() {
+  const done = tuned.filter(Boolean).length;
+  document.getElementById('ring-val').textContent=`${done}/88`;
+  const circ=2*Math.PI*44;
+  document.getElementById('progress-ring').style.strokeDashoffset=circ*(1-done/88);
+}
+
+// ── Audio ──
+const FFT_SIZE=8192;
+let spectrumCtx=null;
+
+async function toggleListen() {
+  if(listening){ stopListen();
+    document.getElementById('btn-start').textContent='🎙 튜닝 시작';
+    document.getElementById('btn-start').className='btn primary'; return; }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia(
+      {audio:{echoCancellation:false,noiseSuppression:false}});
+    audioCtx = new (window.AudioContext||window.webkitAudioContext)();
+    analyser = audioCtx.createAnalyser();
+    analyser.fftSize=FFT_SIZE; analyser.smoothingTimeConstant=0.6;
+    source = audioCtx.createMediaStreamSource(stream);
+    source.connect(analyser);
+    listening=true;
+    document.getElementById('btn-start').textContent='⏹ 중지';
+    document.getElementById('btn-start').className='btn danger';
+    spectrumCtx=document.getElementById('spectrum-canvas').getContext('2d');
+    pitchLoop();
+  } catch(e){ alert('마이크 접근 권한이 필요합니다: '+e.message); }
+}
+
+function stopListen() {
+  listening=false; if(animId) cancelAnimationFrame(animId);
+  if(source) source.disconnect(); if(audioCtx) audioCtx.close();
+  audioCtx=null; analyser=null; source=null;
+  updateNoteDisplay(null,null);
+}
+
+function pitchLoop() {
+  if(!listening) return;
+  const buf=new Float32Array(analyser.frequencyBinCount);
+  analyser.getFloatFrequencyData(buf);
+  drawSpectrum(buf);
+  const freq=hpsDetect(buf,audioCtx.sampleRate);
+  if(freq>20&&freq<5000) {
+    const threshold=-90+parseInt(document.getElementById('sens-slider').value)*3;
+    if(Math.max(...buf)>threshold) {
+      if(autoDetect) { const n=findNearestNote(freq);
+        if(n!==currentNoteIdx){currentNoteIdx=n;buildKeyboard();} }
+      const cents=1200*Math.log2(freq/targetFreq(currentNoteIdx));
+      updateNoteDisplay(freq,cents);
+    }
+  }
+  animId=requestAnimationFrame(pitchLoop);
+}
+
+function hpsDetect(buf,sampleRate) {
+  const N=buf.length;
+  const mag=new Float32Array(N);
+  for(let i=0;i<N;i++) mag[i]=Math.pow(10,buf[i]/20);
+  const hps=Float32Array.from(mag);
+  for(let h=2;h<=5;h++) for(let i=0;i<Math.floor(N/h);i++) hps[i]*=mag[i*h];
+  let maxIdx=1;
+  for(let i=20;i<N/5;i++) if(hps[i]>hps[maxIdx]) maxIdx=i;
+  return maxIdx*sampleRate/FFT_SIZE;
+}
+
+function findNearestNote(freq) {
+  let best=0,bestDiff=Infinity;
+  for(let k=0;k<88;k++){const d=Math.abs(Math.log2(freq/targetFreq(k)));
+    if(d<bestDiff){bestDiff=d;best=k;}}
+  return best;
+}
+
+function drawSpectrum(buf) {
+  if(!spectrumCtx) return;
+  const canvas=document.getElementById('spectrum-canvas');
+  const W=canvas.width=canvas.offsetWidth, H=canvas.height=canvas.offsetHeight;
+  spectrumCtx.fillStyle='#17181c'; spectrumCtx.fillRect(0,0,W,H);
+  const grad=spectrumCtx.createLinearGradient(0,H,0,0);
+  grad.addColorStop(0,'#4f8ef7'); grad.addColorStop(.5,'#a259f7'); grad.addColorStop(1,'#ff6b9d');
+  spectrumCtx.fillStyle=grad;
+  const len=Math.min(buf.length,512), bw=W/len;
+  for(let i=0;i<len;i++){
+    const db=Math.max(0,(buf[i]+120)/120);
+    spectrumCtx.fillRect(i*bw,H*(1-db),bw-1,H*db);
+  }
+}
+
+// ── Settings ──
+function updateA4(val) {
+  A4_HZ=parseFloat(val);
+  document.getElementById('a4-disp').textContent=A4_HZ.toFixed(1)+' Hz';
+  document.getElementById('hdr-a4').textContent=A4_HZ.toFixed(1);
+  updateInhPreview(); updateNoteDisplay(null,null);
+}
+function updateTemperament() { updateNoteDisplay(null,null); updateInhPreview(); }
+function toggleAutoDetect(btn) { btn.classList.toggle('on'); autoDetect=btn.classList.contains('on'); }
+function toggleInh(btn) { btn.classList.toggle('on'); inhEnabled=btn.classList.contains('on'); updateNoteDisplay(null,null); }
+
+// ── Tabs ──
+function switchTab(name) {
+  ['tuner','inharmonicity','settings'].forEach((n,i)=>{
+    document.querySelectorAll('.tab')[i].classList.toggle('active',n===name);
+    document.getElementById('page-'+n).classList.toggle('active',n===name);
+  });
+  if(name==='inharmonicity'){drawInhCanvas();updateInhPreview();}
+}
+
+// ── Init ──
+buildInhGrid(); calcInhCurve(); buildKeyboard();
+updateNoteDisplay(null,null); updateProgressRing();
+</script>
+</body>
+</html>
